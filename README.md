@@ -7,11 +7,17 @@ Client ──HTTP POST──▶ gateway-runtime :8080 ──▶ mock-soap :8080
 
 ## Start
 
+Die Gateway-Images stammen aus der WSO2-Private-Registry
+(`registry.wso2.com/wso2-api-platform-evaluations/sts/...`) und sind auf
+`2026.10.0.2` gepinnt. Vor dem ersten Start ist deshalb ein Login mit den
+Subscription-/Evaluations-Credentials nötig:
+
 ```bash
+docker login registry.wso2.com
 docker compose up -d
 ```
 
-Compose zieht die Images und startet:
+Compose zieht die Images und startet Controller, Runtime, Mock-SOAP und Jaeger:
 
 | Service | Aufgabe |
 |---|---|
@@ -22,6 +28,12 @@ Compose zieht die Images und startet:
 Die Runtime startet leer und bekommt ihre Konfiguration ausschliesslich vom Controller.
 Die API muss darum nach dem Start **einmal über die Management-API deployt** werden
 (nächster Abschnitt).
+
+> Login-freie Alternative: Die öffentlichen Community-Images
+> `ghcr.io/wso2/api-platform/gateway-{controller,runtime}:2026.09.24` benötigen
+> keinen Registry-Login. Dafür in `docker-compose.yaml` die beiden `image:`-Zeilen
+> auf diese GHCR-Tags umstellen (Stand `2026.09.24`, älter als die privaten
+> `2026.10.0.2`-Images).
 
 ## API deployen
 
@@ -43,7 +55,8 @@ ap gateway use --display-name local
 ap gateway apply --file api/soap-weather-api.yaml
 ```
 
-Erwartete Ausgabe von `apply`: `RestApi applied successfully`, `ID: soap-weather-api-v1.0`,
+Erwartete Ausgabe von `apply`: `RestApi applied/updated successfully` (beim ersten
+Anwenden `applied`, beim erneuten Anwenden `updated`), `ID: soap-weather-api-v1.0`,
 `State: deployed`. Kontrolle:
 
 ```bash
@@ -115,6 +128,12 @@ curl -s http://localhost:16686/api/traces/0af7651916cd43dd8448eb211c80319c
 
 Der Trace ist in Jaeger über die Trace-ID `0af7651916cd43dd8448eb211c80319c`
 oder über den Service-Namen auffindbar.
+
+> Hinweis zum Warm-up: Der erste Request nach einem Start der `gateway-runtime`
+> kann nur Router-Spans enthalten, weil der erste OTLP-Export der Policy-Engine in
+> ein Timeout (`DeadlineExceeded`) läuft. Nach einem zweiten Request erscheinen
+> Router- und Policy-Engine-Spans im Trace — für die volle Span-Ausbeute also
+> denselben Request einfach zweimal senden.
 
 ## Dateien
 

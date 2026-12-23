@@ -1,6 +1,6 @@
 services:
   gateway-controller:
-    image: ghcr.io/wso2/api-platform/gateway-controller:1.2.0
+    image: registry.wso2.com/wso2-api-platform-evaluations/sts/gateway-controller:2026.10.0.2
     command: ["-config", "/etc/gateway-controller/config.toml"]
     ports:
       - "9090:9090"   # Management REST API
@@ -17,7 +17,7 @@ services:
       - gateway-network
 
   gateway-runtime:
-    image: ghcr.io/wso2/api-platform/gateway-runtime:1.2.0
+    image: registry.wso2.com/wso2-api-platform-evaluations/sts/gateway-runtime:2026.10.0.2
     command: ["--pol.config", "/etc/policy-engine/config.toml"]
     ports:
       - "8080:8080"   # HTTP ingress
