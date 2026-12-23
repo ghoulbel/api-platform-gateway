@@ -33,23 +33,50 @@ Die API muss darum nach dem Start **einmal über die Management-API deployt** we
 
 ## API deployen
 
-Warten, bis der Controller bereit ist (die Liste ist zuerst leer):
+Die Runtime startet leer; die API-Definition muss einmal beim Controller registriert werden.
+Dafür gibt es zwei gleichwertige Wege — der `ap` CLI ist der komfortable, `curl` zeigt, was
+technisch dahinter passiert (der CLI ruft intern genau diese Management-REST-API auf).
+
+### Variante A: `ap` CLI (empfohlen)
+
+Installation (einmalig): `ap` v0.9.3 für Linux/macOS von den
+[WSO2-API-Platform-Releases](https://github.com/wso2/api-platform/releases/tag/ap/v0.9.3)
+herunterladen (`ap-*-v0.9.3.zip`), entpacken und ins `PATH` legen (z. B. `~/.local/bin`).
+
+Warten, bis der Controller bereit ist, dann Gateway registrieren und die API anwenden:
+
+```bash
+# Controller-Liste ist zuerst leer: {"apis":[],"count":0,"status":"success"}
+curl -s http://localhost:9090/api/management/v1/rest-apis
+
+ap gateway add --display-name local \
+  --server http://localhost:9090 --admin-server http://localhost:9094 --no-interactive
+ap gateway use --display-name local
+
+ap gateway apply --file api/soap-weather-api.yaml
+```
+
+Erwartete Ausgabe von `apply`: `RestApi applied successfully`, `ID: soap-weather-api-v1.0`,
+`State: deployed`. Kontrolle:
+
+```bash
+ap gateway rest-api list
+```
+
+### Variante B: `curl` (die nackte Management-REST-API)
 
 ```bash
 curl -s http://localhost:9090/api/management/v1/rest-apis
-```
 
-Dann die API-Definition aus `api/soap-weather-api.yaml` deployen:
-
-```bash
 curl -X POST http://localhost:9090/api/management/v1/rest-apis \
   -H "Content-Type: application/yaml" \
   --data-binary @api/soap-weather-api.yaml
 ```
 
-Kontrolle: `curl -s http://localhost:9090/api/management/v1/rest-apis` zeigt jetzt
-`soap-weather-api-v1.0` mit State `deployed`. Die API ist danach unter
-`http://localhost:8080/soap-weather/v1.0/weather` erreichbar.
+Kontrolle: `curl -s http://localhost:9090/api/management/v1/rest-apis` zeigt
+`soap-weather-api-v1.0` mit State `deployed`.
+
+Die API ist danach unter `http://localhost:8080/soap-weather/v1.0/weather` erreichbar.
 
 > Nach einem Runtime-Start dauert es ca. 35–40 Sekunden, bis Envoy die Listener
 > initialisiert hat. Ein Request vorher schlägt fehl — einfach kurz warten und erneut testen.
