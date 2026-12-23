@@ -1,0 +1,72 @@
+services:
+  gateway-controller:
+    image: ghcr.io/wso2/api-platform/gateway-controller:1.2.0
+    command: ["-config", "/etc/gateway-controller/config.toml"]
+    ports:
+      - "9090:9090"   # Management REST API
+      - "9094:9092"   # Admin API
+    env_file:
+      - path: api-platform.env
+        required: true
+        format: raw
+    volumes:
+      - controller-data:/app/data
+      - ./configs/config.toml:/etc/gateway-controller/config.toml:ro
+      - ./resources/certificates:/app/certificates
+      - ./resources/listener-certs:/app/listener-certs:ro
+      - ./resources/aesgcm-keys/default-aesgcm256-v1.bin:/app/data/aesgcm-keys/default-aesgcm256-v1.bin:ro
+    networks:
+      - gateway-network
+
+  gateway-runtime:
+    image: ghcr.io/wso2/api-platform/gateway-runtime:1.2.0
+    command: ["--pol.config", "/etc/policy-engine/config.toml"]
+    ports:
+      - "8080:8080"   # HTTP ingress
+      - "8443:8443"   # HTTPS ingress
+    env_file:
+      - path: api-platform.env
+        required: true
+        format: raw
+    environment:
+      - GATEWAY_CONTROLLER_HOST=gateway-controller
+    volumes:
+      - ./configs/config.toml:/etc/policy-engine/config.toml:ro
+      - ./configs/llm-pricing/model_prices.json:/etc/policy-engine/llm-pricing/model_prices.json:ro
+    depends_on:
+      - gateway-controller
+    networks:
+      - gateway-network
+
+  mock-soap:
+    image: python:3.12-alpine
+    command: ["python3", "/app/server.py"]
+    volumes:
+      - ./mock-soap/server.py:/app/server.py:ro
+    networks:
+      - gateway-network
+
+  deploy-api:
+    image: curlimages/curl:8.11.1
+    entrypoint: ["/bin/sh", "/app/deploy-api.sh"]
+    env_file:
+      - path: .env
+        required: true
+        format: raw
+    environment:
+      MGMT_URL: http://gateway-controller:9090
+      API_FILE: /app/soap-weather-api.yaml
+    volumes:
+      - ./scripts/deploy-api.sh:/app/deploy-api.sh:ro
+      - ./api/soap-weather-api.yaml:/app/soap-weather-api.yaml:ro
+    depends_on:
+      - gateway-controller
+    networks:
+      - gateway-network
+    restart: "no"
+
+networks:
+  gateway-network:
+
+volumes:
+  controller-data:

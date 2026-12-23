@@ -1,0 +1,14 @@
+apiVersion: gateway.api-platform.wso2.com/v1
+kind: RestApi
+metadata:
+  name: soap-weather-api-v1.0
+spec:
+  displayName: SOAP Weather API
+  version: v1.0
+  context: /soap-weather/$version
+  upstream:
+    main:
+      url: http://mock-soap:8080
+  operations:
+    - method: POST
+      path: /weather
