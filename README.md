@@ -3,6 +3,11 @@
 ```
 Client ──HTTP POST──▶ gateway-runtime :8080 ──▶ mock-soap :8080
                        /soap-weather/v1.0/weather    /weather (SOAP XML)
+                              │
+                              ▼
+                       otel-collector :4317/:4318
+                        ├─ Traces ─▶ Jaeger (UI :16686)
+                        └─ Logs   ─▶ debug-Exporter (docker compose logs)
 ```
 
 ## Start
@@ -17,13 +22,15 @@ docker login registry.wso2.com
 docker compose up -d
 ```
 
-Compose zieht die Images und startet Controller, Runtime, Mock-SOAP und Jaeger:
+Compose zieht die Images und startet Controller, Runtime, Mock-SOAP, OTel-Collector und Jaeger:
 
 | Service | Aufgabe |
 |---|---|
 | `gateway-controller` | Control Plane: speichert die API-Definitionen und pusht Routen/Policies per xDS an die Runtime; Management-API auf `:9090` |
-| `gateway-runtime` | Data Plane: Envoy-Router + Policy-Engine, beantwortet den eigentlichen Traffic auf HTTP `:8080` / HTTPS `:8443` |
+| `gateway-runtime` | Data Plane: Envoy-Router + Policy-Engine, beantwortet den eigentlichen Traffic auf HTTP `:8080` / HTTPS `:8443`; sendet OTLP-Traces und -Analytics-Logs an den Collector |
 | `mock-soap` | Kleiner Python-HTTP-Server, beantwortet POST mit einer SOAP-XML-Antwort |
+| `otel-collector` | OpenTelemetry-Collector: nimmt OTLP per gRPC (`:4317`) und HTTP (`:4318`) entgegen und verteilt die Signale an die konfigurierten Backends |
+| `jaeger` | Traffic-UI für Traces unter `http://localhost:16686`; Empfänger der vom Collector exportierten Spans |
 
 Die Runtime startet leer und bekommt ihre Konfiguration ausschliesslich vom Controller.
 Die API muss darum nach dem Start **einmal über die Management-API deployt** werden
@@ -85,20 +92,22 @@ Erwartet: HTTP 200 mit einer SOAP-Antwort (`GetWeatherResponse` mit `City`, `Tem
 
 ## Tracing (OpenTelemetry)
 
-Der Gateway exportiert OTLP-Spans (Router/Envoy und Policy-Engine) an Jaeger
-unter `jaeger:4317`. Gesteuert wird das in `configs/config.toml`:
+Der Gateway exportiert OTLP-Spans (Router/Envoy und Policy-Engine) an den
+OpenTelemetry-Collector unter `otel-collector:4317`; der Collector leitet sie
+per OTLP an Jaeger (`jaeger:4317`) weiter. Gesteuert wird das in `configs/config.toml`:
 
 ```toml
 [tracing]
 enabled = true
-endpoint = "jaeger:4317"
+endpoint = "otel-collector:4317"
 sampling_rate = 1.0
 ```
 
 `sampling_rate` setzt den Anteil aufgezeichneter Traces (1.0 = alle), `endpoint`
-ist der OTLP-gRPC-Empfänger. Jaeger läuft im Stack als `jaegertracing/all-in-one`
-und nimmt die Spans direkt entgegen; in Produktion kann davor ein eigener
-OTel-Collector sitzen.
+ist der OTLP-gRPC-Empfänger des Collectors. Jaeger läuft im Stack als
+`jaegertracing/all-in-one` und zeigt die Spans in der UI unter
+`http://localhost:16686`. Die Collector-Konfiguration liegt in
+`otel-collector-config.yaml`.
 
 Stack starten (`docker compose up -d`), Jaeger-UI unter
 `http://localhost:16686` öffnen und wie oben die API deployen. Dann den
@@ -131,18 +140,54 @@ oder über den Service-Namen auffindbar.
 
 > Hinweis zum Warm-up: Der erste Request nach einem Start der `gateway-runtime`
 > kann nur Router-Spans enthalten, weil der erste OTLP-Export der Policy-Engine in
-> ein Timeout (`DeadlineExceeded`) läuft. Nach einem zweiten Request erscheinen
-> Router- und Policy-Engine-Spans im Trace — für die volle Span-Ausbeute also
-> denselben Request einfach zweimal senden.
+> ein Timeout (`DeadlineExceeded`, ca. 10 s) läuft. Danach zeigt ein weiterer
+> Request Router- und Policy-Engine-Spans im Trace; für die volle Span-Ausbeute
+> also denselben Request nach kurzer Wartezeit erneut senden.
+>
+> Derselbe Warm-up-Hinweis gilt auch für die unten beschriebenen
+> OTel-Analytics-Logs.
+
+## Analytics (OpenTelemetry)
+
+Zusätzlich zum Tracing kann die Runtime Analytics-Logs als OTLP-Log-Records
+exportieren. In `configs/config.toml` ist das aktiviert:
+
+```toml
+[analytics]
+enabled = true
+enabled_publishers = ["otel"]
+
+[analytics.publishers.otel]
+endpoint = "http://otel-collector:4318/v1/logs"
+allow_insecure_transport = true
+service_name = "gateway-runtime"
+```
+
+Endpunkt ist der OTLP-HTTP-Empfänger des Collectors (`otel-collector:4318`).
+Der Collector exportiert Logs im aktuellen Setup an den `debug`-Exporter;
+die Record-Daten (inklusive Request-Daten) sind darum direkt in den
+Collector-Logs sichtbar:
+
+```bash
+docker compose logs otel-collector
+```
+
+Der Collector ist der zentrale Austauschpunkt für Backends und UIs: Traces,
+Logs und Metrics sind getrennte Pipelines (`service.pipelines` in
+`otel-collector-config.yaml`). Statt des `debug`-Exporters lassen sich dort
+zum Beispiel Loki oder Elastic für Logs, Prometheus/Grafana für Metrics
+oder weitere OTLP-Backends für Traces ergänzen, ohne die Gateway-Konfiguration
+oder die Anwendung anzupassen. Jaeger bleibt als UI für Traces erhalten.
 
 ## Dateien
 
 | Datei | Inhalt |
 |---|---|
-| `docker-compose.yaml` | Gateway (Controller + Runtime) + Mock-SOAP + Jaeger |
+| `docker-compose.yaml` | Gateway (Controller + Runtime) + Mock-SOAP + OTel-Collector + Jaeger |
+| `otel-collector-config.yaml` | OTel-Collector-Konfiguration (OTLP-Receiver, Batch-Processor, Jaeger- und Debug-Exporter) |
 | `api/soap-weather-api.yaml` | RestApi-Definition (Kontext `/soap-weather/$version`, Upstream `http://mock-soap:8080`) |
 | `mock-soap/server.py` | Mock SOAP-Backend (antwortet auf jeden POST mit SOAP-XML) |
-| `configs/config.toml` | Gateway-Konfiguration (Basic Auth deaktiviert, Tracing aktiviert) |
+| `configs/config.toml` | Gateway-Konfiguration (Basic Auth deaktiviert, Tracing und OTel-Analytics aktiviert) |
 | `resources/` | Demo-TLS-Zertifikat und Demo-AES-Key (fest eingecheckt, nur für diese Demo) |
 
 ## Optional: API Key vor den SOAP-Endpunkt

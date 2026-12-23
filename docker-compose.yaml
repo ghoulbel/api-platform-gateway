@@ -29,7 +29,7 @@ services:
       - ./configs/config.toml:/etc/policy-engine/config.toml:ro
     depends_on:
       - gateway-controller
-      - jaeger
+      - otel-collector
     networks:
       - gateway-network
 
@@ -38,6 +38,16 @@ services:
     command: ["python3", "/app/server.py"]
     volumes:
       - ./mock-soap/server.py:/app/server.py:ro
+    networks:
+      - gateway-network
+
+  otel-collector:
+    image: otel/opentelemetry-collector:0.115.0
+    command: ["--config=/etc/otelcol/config.yaml"]
+    volumes:
+      - ./otel-collector-config.yaml:/etc/otelcol/config.yaml:ro
+    depends_on:
+      - jaeger
     networks:
       - gateway-network
 

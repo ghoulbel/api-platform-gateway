@@ -1,9 +1,15 @@
 [analytics]
-enabled = false
+enabled = true
+enabled_publishers = ["otel"]
+
+[analytics.publishers.otel]
+endpoint = "http://otel-collector:4318/v1/logs"
+allow_insecure_transport = true
+service_name = "gateway-runtime"
 
 [tracing]
 enabled = true
-endpoint = "jaeger:4317"
+endpoint = "otel-collector:4317"
 sampling_rate = 1.0
 
 [router]
