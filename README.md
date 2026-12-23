@@ -17,11 +17,10 @@ Client ──HTTP POST──▶ gateway-runtime :8080 ──▶ mock-soap :8080
 ## Start
 
 ```bash
-./scripts/setup.sh          # einmalig: Zertifikat + Keys + Admin-Passwort erzeugen
 docker compose up -d
 ```
 
-Beim ersten Start zieht Compose die Images und startet:
+Compose zieht die Images und startet:
 
 | Service | Aufgabe |
 |---|---|
@@ -64,9 +63,9 @@ docker compose logs -f     # Logs ansehen
 | `docker-compose.yaml` | Gateway + Mock-SOAP + einmaliges API-Deployment |
 | `api/soap-weather-api.yaml` | RestApi-Definition (Kontext `/soap-weather/$version`, Upstream `http://mock-soap:8080`) |
 | `mock-soap/server.py` | Mock SOAP-Backend (antwortet auf jeden POST mit SOAP-XML) |
-| `scripts/setup.sh` | Erzeugt Zertifikat, AES-Key, Admin-Credentials und `.env` |
 | `scripts/deploy-api.sh` | Wartet auf den Controller und deployt die API per Management REST API |
-| `configs/config.toml` | Gateway-Konfiguration (Standard, Basic Auth aktiv) |
+| `configs/config.toml` | Gateway-Konfiguration (Basic Auth deaktiviert für die lokale Demo) |
+| `resources/` | Demo-TLS-Zertifikat und Demo-AES-Key (fest eingecheckt, nur für diese Demo) |
 
 ## Optional: API Key vor den SOAP-Endpunkt
 
@@ -88,5 +87,9 @@ sonst schon als deployt erkannt wird). Den Key legt man mit einem `ApiKey`-Objek
 
 ## Hinweis
 
-`setup.sh` legt `.env`, `api-platform.env` und `resources/`-Keys lokal an; sie sind
-per `.gitignore` vom Commit ausgeschlossen.
+Für die Demo sind das selbstsignierte Listener-Zertifikat und ein AES-256-Demo-Key fest im
+Repo (`resources/`) und die Admin-Basic-Auth in `configs/config.toml` deaktiviert — deshalb
+braucht es weder Setup-Skript noch Admin-Passwort. Die Management-API auf `:9090` ist damit
+lokal ungeschützt; nicht ins Internet exponieren. Für Basic Auth wieder `enabled = true`
+setzen, Benutzer/Hash in `config.toml` hinterlegen und dem `deploy-api`-Service die
+Credentials mitgeben.

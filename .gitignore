@@ -1,6 +1,3 @@
 # generated secrets and state (scripts/setup.sh)
 .env
 api-platform.env
-resources/listener-certs/
-resources/certificates/
-resources/aesgcm-keys/
