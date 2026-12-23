@@ -41,21 +41,6 @@ services:
     networks:
       - gateway-network
 
-  deploy-api:
-    image: curlimages/curl:8.11.1
-    entrypoint: ["/bin/sh", "/app/deploy-api.sh"]
-    environment:
-      MGMT_URL: http://gateway-controller:9090
-      API_FILE: /app/soap-weather-api.yaml
-    volumes:
-      - ./scripts/deploy-api.sh:/app/deploy-api.sh:ro
-      - ./api/soap-weather-api.yaml:/app/soap-weather-api.yaml:ro
-    depends_on:
-      - gateway-controller
-    networks:
-      - gateway-network
-    restart: "no"
-
 networks:
   gateway-network:
 
