@@ -1,9 +1,10 @@
 [analytics]
-enabled = true
-enabled_publishers = ["moesif"]
+enabled = false
 
-[analytics.publishers.moesif]
-application_id = '{{ env "APIP_GW_ANALYTICS_PUBLISHERS_MOESIF_APPLICATION_ID" "<your-moesif-application-id>" }}'
+[tracing]
+enabled = true
+endpoint = "jaeger:4317"
+sampling_rate = 1.0
 
 [router]
 gateway_host = "*"

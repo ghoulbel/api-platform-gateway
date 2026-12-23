@@ -70,14 +70,60 @@ curl -sS -X POST http://localhost:8080/soap-weather/v1.0/weather \
 
 Erwartet: HTTP 200 mit einer SOAP-Antwort (`GetWeatherResponse` mit `City`, `Temperature`, `Condition`).
 
+## Tracing (OpenTelemetry)
+
+Der Gateway exportiert OTLP-Spans (Router/Envoy und Policy-Engine) an Jaeger
+unter `jaeger:4317`. Gesteuert wird das in `configs/config.toml`:
+
+```toml
+[tracing]
+enabled = true
+endpoint = "jaeger:4317"
+sampling_rate = 1.0
+```
+
+`sampling_rate` setzt den Anteil aufgezeichneter Traces (1.0 = alle), `endpoint`
+ist der OTLP-gRPC-Empfänger. Jaeger läuft im Stack als `jaegertracing/all-in-one`
+und nimmt die Spans direkt entgegen; in Produktion kann davor ein eigener
+OTel-Collector sitzen.
+
+Stack starten (`docker compose up -d`), Jaeger-UI unter
+`http://localhost:16686` öffnen und wie oben die API deployen. Dann den
+SOAP-Request senden, optional mit einem Aufrufer-Trace:
+
+```bash
+curl -sS -X POST http://localhost:8080/soap-weather/v1.0/weather \
+  -H "Content-Type: text/xml" \
+  -H "traceparent: 00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01" \
+  -d '<?xml version="1.0"?>
+<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/">
+  <soapenv:Body>
+    <ws:GetWeather xmlns:ws="http://example.com/weather">
+      <ws:City>St. Gallen</ws:City>
+    </ws:GetWeather>
+  </soapenv:Body>
+</soapenv:Envelope>'
+```
+
+Kontrolle:
+
+```bash
+docker compose logs mock-soap    # zeigt "traceparent: 00-0af7651916cd43dd8448eb211c80319c-..."
+curl -s http://localhost:16686/api/services
+curl -s http://localhost:16686/api/traces/0af7651916cd43dd8448eb211c80319c
+```
+
+Der Trace ist in Jaeger über die Trace-ID `0af7651916cd43dd8448eb211c80319c`
+oder über den Service-Namen auffindbar.
+
 ## Dateien
 
 | Datei | Inhalt |
 |---|---|
-| `docker-compose.yaml` | Gateway (Controller + Runtime) + Mock-SOAP |
+| `docker-compose.yaml` | Gateway (Controller + Runtime) + Mock-SOAP + Jaeger |
 | `api/soap-weather-api.yaml` | RestApi-Definition (Kontext `/soap-weather/$version`, Upstream `http://mock-soap:8080`) |
 | `mock-soap/server.py` | Mock SOAP-Backend (antwortet auf jeden POST mit SOAP-XML) |
-| `configs/config.toml` | Gateway-Konfiguration (Basic Auth deaktiviert für die lokale Demo) |
+| `configs/config.toml` | Gateway-Konfiguration (Basic Auth deaktiviert, Tracing aktiviert) |
 | `resources/` | Demo-TLS-Zertifikat und Demo-AES-Key (fest eingecheckt, nur für diese Demo) |
 
 ## Optional: API Key vor den SOAP-Endpunkt

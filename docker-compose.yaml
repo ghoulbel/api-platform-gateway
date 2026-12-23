@@ -27,9 +27,9 @@ services:
       - LOG_LEVEL=info
     volumes:
       - ./configs/config.toml:/etc/policy-engine/config.toml:ro
-      - ./configs/llm-pricing/model_prices.json:/etc/policy-engine/llm-pricing/model_prices.json:ro
     depends_on:
       - gateway-controller
+      - jaeger
     networks:
       - gateway-network
 
@@ -38,6 +38,15 @@ services:
     command: ["python3", "/app/server.py"]
     volumes:
       - ./mock-soap/server.py:/app/server.py:ro
+    networks:
+      - gateway-network
+
+  jaeger:
+    image: jaegertracing/all-in-one:1.62.0
+    environment:
+      - COLLECTOR_OTLP_ENABLED=true
+    ports:
+      - "16686:16686"   # Jaeger UI
     networks:
       - gateway-network
 
