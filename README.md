@@ -138,6 +138,27 @@ curl -s http://localhost:16686/api/traces/0af7651916cd43dd8448eb211c80319c
 Der Trace ist in Jaeger über die Trace-ID `0af7651916cd43dd8448eb211c80319c`
 oder über den Service-Namen auffindbar.
 
+### Trace ohne traceparent finden
+
+Sendet der Client keinen `traceparent`-Header, erzeugt das Gateway selbst eine neue
+128-Bit-Trace-ID und reicht sie als `traceparent` an den Upstream weiter. Die ID lässt
+sich aus dem `mock-soap`-Log holen:
+
+```bash
+docker compose logs mock-soap | grep traceparent | tail -1
+```
+
+Die Ausgabe zeigt `traceparent: 00-<trace-id>-<span-id>-01`. Mit der `<trace-id>`
+den Trace öffnen:
+
+```bash
+curl -s "http://localhost:16686/api/traces/<trace-id>"
+```
+
+Alternativ in der Jaeger-UI `http://localhost:16686/trace/<trace-id>` aufrufen oder in
+der UI unter `http://localhost:16686` den Service `router` (oder `policy-engine`)
+auswählen und über "Find Traces" suchen.
+
 > Hinweis zum Warm-up: Der erste Request nach einem Start der `gateway-runtime`
 > kann nur Router-Spans enthalten, weil der erste OTLP-Export der Policy-Engine in
 > ein Timeout (`DeadlineExceeded`, ca. 10 s) läuft. Danach zeigt ein weiterer
