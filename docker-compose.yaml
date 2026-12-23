@@ -6,7 +6,7 @@ services:
       - "9090:9090"   # Management REST API
       - "9094:9092"   # Admin API
     environment:
-      - LOG_LEVEL=info
+      - LOG_LEVEL=debug
     volumes:
       - controller-data:/app/data
       - ./configs/config.toml:/etc/gateway-controller/config.toml:ro
@@ -24,7 +24,7 @@ services:
       - "8443:8443"   # HTTPS ingress
     environment:
       - GATEWAY_CONTROLLER_HOST=gateway-controller
-      - LOG_LEVEL=info
+      - LOG_LEVEL=debug
     volumes:
       - ./configs/config.toml:/etc/policy-engine/config.toml:ro
     depends_on:

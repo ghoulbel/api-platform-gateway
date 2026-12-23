@@ -29,11 +29,11 @@ type = '{{ env "APIP_GW_CONTROLLER_STORAGE_TYPE" "sqlite" }}'
 path = '{{ env "APIP_GW_CONTROLLER_STORAGE_SQLITE_PATH" "./data/gateway.db" }}'
 
 [policy_engine.logging]
-level = "info"
+level = "debug"
 format = "json"
 
 [controller.logging]
-level = '{{ env "APIP_GW_CONTROLLER_LOGGING_LEVEL" "info" }}'
+level = '{{ env "APIP_GW_CONTROLLER_LOGGING_LEVEL" "debug" }}'
 format = "json"
 
 [controller.controlplane]
